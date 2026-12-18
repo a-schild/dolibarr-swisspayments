@@ -7,6 +7,27 @@ uses date‑based versions (`YYYY.M`).
 
 ## [Unreleased]
 
+## [2026.12.2] – 2026-12-18
+
+### Fixed
+- **Amount to pay was the net amount.** The "to pay" list pre-filled `total_ht` minus
+  payments, so for a supplier invoice with VAT only the net amount was paid and the
+  invoice stayed partly open. It now uses the gross amount (`total_ttc`). Invoices created
+  by the module's QR import have no VAT line and were not affected.
+- **"To pay" list failed on MySQL 5.7+/8.** The query selected QR/bank columns that were
+  missing from `GROUP BY`; with MySQL's default `ONLY_FULL_GROUP_BY` the page showed a
+  technical error. MariaDB (lenient) was not affected.
+
+### Changed
+- **PostgreSQL is refused on activation** with a clear message. The module only supports
+  MySQL/MariaDB: on PostgreSQL its tables were never created (core accepted the failing
+  `CREATE TABLE`s silently), so the module could not have worked there.
+
+### Tests
+- `tests/multicompany/run.sh` can run against MySQL 8.4 (`SWP_DB=mysql8`); an invoice with
+  VAT checks that the gross amount is proposed. Passed on Dolibarr 15.0.3 and 24.0.2 with
+  MariaDB 10.6 and MySQL 8.4.
+
 ## [2026.12.1] – 2026-12-18
 
 Dolibarr 24 review. The integration tests pass on Dolibarr 15.0.3 and 24.0.2 (PHP 8.5);

@@ -9,6 +9,8 @@ A **Dolibarr ERP/CRM external module** (`swisspayments`) that automates Swiss su
 1. **Read a bill** — parse a Swiss payment reference (legacy (V)ESR/PVR coding line, a QR-bill payload, or an IBAN) and create a Dolibarr supplier invoice (`FactureFournisseur`) from it.
 2. **Pay bills** — select open supplier invoices, batch them, and export a bank payment file (legacy DTA / EZAG format and modern ISO 20022 pain.001 XML) for upload to a Swiss bank.
 
+**Databases: MySQL/MariaDB only** — `modSwisspayments::init()` refuses PostgreSQL with `SwpErrorDatabaseNotSupported` (the SQL files and queries are MySQL-specific). Keep queries valid under MySQL 8's default `ONLY_FULL_GROUP_BY` (list every non-aggregated column in `GROUP BY`); MariaDB is lenient, so test with `SWP_DB=mysql8 tests/multicompany/run.sh`.
+
 There is **no build, test, lint, or dependency-install step**. This is plain PHP deployed into a running Dolibarr install. To "run" it you copy/symlink the repo into Dolibarr's module directory and enable the module in the Dolibarr admin UI (Setup → Modules → Financial section). PHP 8.3 is available at `c:\laragon\bin\php\php-8.3.28-Win32-vs16-x64`.
 
 ## Deployment layout (important gotcha)

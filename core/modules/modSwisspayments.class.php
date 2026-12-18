@@ -19,7 +19,7 @@ class modswisspayments extends DolibarrModules
 {
 
 	/** Current module version (single source of truth; bump on each release). */
-	const VERSION = '2026.12.1';
+	const VERSION = '2026.12.2';
 
 	/**
 	 * 	Constructor. Define names, constants, directories, boxes, permissions
@@ -513,6 +513,18 @@ class modswisspayments extends DolibarrModules
 		global $conf;
 
 		$sql = array();
+
+		// Only MySQL/MariaDB is supported: the module's SQL (table definitions, the payment
+		// list query, the index migration) is written for it. On PostgreSQL core's run_sql()
+		// silently accepts the failing CREATE TABLEs, so refuse activation with a clear message.
+		if (!preg_match('/^mysql/i', (string) $this->db->type)) {
+			global $langs;
+			$langs->load('swisspayments@swisspayments');
+			$this->error = $langs->trans('SwpErrorDatabaseNotSupported', $this->db->type);
+			$this->errors[] = $this->error;
+			dol_syslog(__METHOD__.' refused: database type '.$this->db->type.' is not supported', LOG_WARNING);
+			return 0;
+		}
 
 		dol_include_once('/swisspayments/lib/swisspayments.lib.php');
 

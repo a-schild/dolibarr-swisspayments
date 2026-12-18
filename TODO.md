@@ -13,8 +13,13 @@ release 2026.07.5 — see the [CHANGELOG](CHANGELOG.md). Nothing is currently op
   the "to pay" list is strictly per entity (`f.entity = $conf->entity`, no multicompany
   invoice sharing). The 2026.11.3 changes were tested on Dolibarr 15.0.3 and 24.0.2 with a
   stub emulating third-party + bank-account sharing (`tests/multicompany/run.sh`); a run
-  against the real multicompany module, and the index migration on PostgreSQL, are still
-  outstanding.
+  against the real multicompany module is still outstanding.
+- Databases: MySQL/MariaDB only. Since 2026.12.2 `init()` refuses PostgreSQL (the module's
+  CREATE TABLEs never worked there: core's `run_sql()` swallowed the "multiple primary keys"
+  error, so no PostgreSQL install with module tables can exist). The PostgreSQL branch in
+  `swisspayments_migrate_indexes()` is therefore unused. Real PostgreSQL support would need
+  Dolibarr-style table definitions (`rowid integer AUTO_INCREMENT PRIMARY KEY NOT NULL`,
+  no separate `PRIMARY KEY`), `COALESCE` instead of `IFNULL`, and a PostgreSQL test run.
 - The one-time entity backfill (`swisspayments_backfill_entities()`, gated on a stored
   schema version < 2026.11.3) only touches rows with `entity = 1` whose parent record
   belongs to another entity. A `swisspayments_soc` row deliberately created in entity 1

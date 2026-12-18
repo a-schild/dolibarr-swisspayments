@@ -299,7 +299,8 @@ if (swisspayments_user_has_right($user, 'fournisseur', 'facture', 'lire'))
 	$sql.= " f.datef as df, f.date_lim_reglement as datelimite, ";
 	$sql.= " f.paye as paye, f.rowid as facid, f.fk_statut";
 	$sql.= " ,sum(pf.amount) as am";
-	$sql.= " ,f.total_ht-IFNULL(sum(pf.amount),0) as stilltopay";
+	// Payments are made against the gross amount (incl. VAT), like core's supplier payment page.
+	$sql.= " ,f.total_ttc-IFNULL(sum(pf.amount),0) as stilltopay";
 	$sql.= " ,sff.esrpartynr, sff.esrline, sff.iban as billiban, sr.rowid as ribid, sr.iban_prefix, sr.bic ";
 	if (! swisspayments_user_has_right($user, 'societe', 'client', 'voir') && ! $socid) $sql .= ", sc.fk_soc, sc.fk_user ";
 	$sql.= " FROM ".MAIN_DB_PREFIX."societe as s";
@@ -358,7 +359,10 @@ if (swisspayments_user_has_right($user, 'fournisseur', 'facture', 'lire'))
 		$sql .= " AND f.ref_supplier LIKE '%".$db->escape(GETPOST('sf_re'))."%'";
 	}
 
-	$sql.= " GROUP BY s.rowid, s.nom, f.rowid, f.ref, f.ref_supplier, f.total_ht, f.total_ttc, f.datef, f.date_lim_reglement, f.paye, f.fk_statut";
+	// Every non-aggregated column must be listed: MySQL 5.7+ rejects the query otherwise
+	// (ONLY_FULL_GROUP_BY is on by default); sff/sr are not functionally dependent on f/s.
+	$sql.= " GROUP BY s.rowid, s.nom, s.zip, s.town, f.rowid, f.ref, f.ref_supplier, f.total_ht, f.total_ttc, f.datef, f.date_lim_reglement, f.paye, f.fk_statut";
+	$sql.= ", sff.esrpartynr, sff.esrline, sff.iban, sr.rowid, sr.iban_prefix, sr.bic";
 	if (! swisspayments_user_has_right($user, 'societe', 'client', 'voir') && ! $socid) $sql .= ", sc.fk_soc, sc.fk_user ";
         // $sql .= " having esrpartynr is not null or (iban_prefix is not null and bic is not null) ";
 	$sql.=$db->order($sortfield,$sortorder);
