@@ -1,6 +1,13 @@
 # Builds the minimal deployable Dolibarr module zip on every Git tag and
 # attaches it to the matching GitHub Release.
 #
+# Release gate: the tag must equal `const VERSION` in
+# core/modules/modSwisspayments.class.php and CHANGELOG.md must have a
+# "## [<tag>]" section; otherwise the job fails before anything is published.
+# That CHANGELOG section becomes the release text (GitHub's generated list of
+# merged PRs is appended), so release notes are written in CHANGELOG.md only.
+# The check is .github/scripts/release-check.sh (run it locally before tagging).
+#
 # The archive contains a single top-level `swisspayments/` folder (the module's
 # deploy name under Dolibarr's htdocs/custom/). Dev-only files are stripped via
 # .gitattributes `export-ignore` (CLAUDE.md, doc/, tests/, .github/), so the zip
@@ -33,6 +40,9 @@ jobs:
       - name: Check out tagged commit
         uses: actions/checkout@v4
 
+      - name: Check tag against VERSION and CHANGELOG, extract release notes
+        run: bash .github/scripts/release-check.sh "${GITHUB_REF_NAME}" "${RUNNER_TEMP}/release-notes.md"
+
       - name: Build deployable module zip
         run: |
           MODULE=swisspayments
@@ -56,6 +66,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" "${ZIP}" \
-            --title "${GITHUB_REF_NAME}" --generate-notes \
-          || gh release upload "${GITHUB_REF_NAME}" "${ZIP}" --clobber
+          NOTES="${RUNNER_TEMP}/release-notes.md"
+          # --notes-file + --generate-notes: the CHANGELOG section, then GitHub's PR list.
+          if ! gh release create "${GITHUB_REF_NAME}" "${ZIP}" \
+               --title "${GITHUB_REF_NAME}" --notes-file "${NOTES}" --generate-notes; then
+            # The release already exists (e.g. re-run): refresh the zip and the text.
+            gh release upload "${GITHUB_REF_NAME}" "${ZIP}" --clobber
+            gh release edit "${GITHUB_REF_NAME}" --notes-file "${NOTES}"
+          fi
