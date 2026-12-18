@@ -8,7 +8,7 @@
  * The entity is forced through DOLENTITY, so no login is involved. Actions:
  *   init       activate the module in the entity
  *   fixture    supplier, bank accounts, one open QR supplier invoice
- *   invoice    one more open QR invoice for supplier <socid>
+ *   invoice    one more open QR invoice for supplier <socid> [amount, default 199.95]
  *   pay        pay the newest open invoice of the entity and generate the payment file
  *   isolation  records of entity <other> must not be readable from this entity
  *   legacy     rewind the schema/data to the state before 2026.11.3
@@ -106,7 +106,8 @@ if ($action == 'invoice') { // extra open QR invoice for an existing supplier
 	$f = new FactureFournisseur($db);
 	$f->socid = (int) $argv[3]; $f->datef = dol_now(); $f->date = dol_now(); $f->date_echeance = dol_now() + 86400 * 30; $f->type = 0;
 	$f->ref_supplier = 'RE-'.mt_rand(2000, 99999); $f->libelle = $f->ref_supplier; $f->label = $f->ref_supplier;
-	$r = $f->create($user); $f->addline('Lieferantenrechnung', 199.95, 0, 0, 0, 1); $f->fetch($f->id); $f->validate($user);
+	$amt = isset($argv[4]) ? (float) $argv[4] : 199.95; // optional amount, e.g. > 1000 to get a thousands separator
+	$r = $f->create($user); $f->addline('Lieferantenrechnung', $amt, 0, 0, 0, 1); $f->fetch($f->id); $f->validate($user);
 	$ff = new Swisspaymentsfactf($db);
 	$ff->fk_factid = $f->id; $ff->esrline = '210000000003139471430009017'; $ff->esrpartynr = 'QRBILL'; $ff->esrrefnr = $ff->esrline; $ff->iban = 'CH4431999123000889012';
 	$ff->create($user, 0);

@@ -9,51 +9,31 @@
  *	\brief		About library
  */
 
-function swisspaymentsAdminPrepareHead()
-{
-	global $langs, $conf;
-
-	$langs->load("mymodule@mymodule");
-
-	$h = 0;
-	$head = array();
-
-	$head[$h][0] = dol_buildpath("/mymodule/admin/admin_mymodule.php", 1);
-	$head[$h][1] = $langs->trans("Settings");
-	$head[$h][2] = 'settings';
-	$h++;
-	$head[$h][0] = dol_buildpath("/mymodule/admin/about.php", 1);
-	$head[$h][1] = $langs->trans("About");
-	$head[$h][2] = 'about';
-	$h++;
-
-	// Show more tabs from modules
-	// Entries must be declared in modules descriptor with line
-	//$this->tabs = array(
-	//	'entity:+tabname:Title:@mymodule:/mymodule/mypage.php?id=__ID__'
-	//); // to add new tab
-	//$this->tabs = array(
-	//	'entity:-tabname:Title:@mymodule:/mymodule/mypage.php?id=__ID__'
-	//); // to remove a tab
-	complete_head_from_modules($conf, $langs, $object, $head, $h, 'mymodule');
-
-	return $head;
-}
-
-
+/**
+ * IBAN check (ISO 13616 / ISO 7064 mod 97-10) for the formats the regex accepts
+ * (CH/LI style: letters only in the country code and the first 4-char block).
+ *
+ * The numeric form has 20+ digits, far beyond PHP_INT_MAX, so the remainder is
+ * computed piecewise (7 digits at a time) instead of with a plain `%`.
+ *
+ * @param string $str IBAN, optionally grouped with single spaces
+ * @return bool
+ */
 function is_valid_iban($str) {
-  static $charmap = array (
-    'A' => 10, 'C' => 12, 'D' => 13, 'E' => 14, 'F' => 15, 'G' => 16, 'H' => 17, 'I' => 18, 'J' => 19, 'K' => 20, 'L' => 21, 'M' => 22, 'N' => 23, 'O' => 24, 'P' => 25, 'Q' => 26, 'R' => 27, 'S' => 28, 'T' => 29, 'U' => 30, 'V' => 31, 'W' => 32, 'X' => 33, 'Y' => 34, 'Z' => 35,
-);
- if (!preg_match("/\A[A-Z]{2}\d{2} ?[A-Z\d]{4}( ?\d{4}){1,} ?\d{1,4}\z/", $str)) {
+  if (!preg_match("/\A[A-Z]{2}\d{2} ?[A-Z\d]{4}( ?\d{4}){1,} ?\d{1,4}\z/", $str)) {
     return false;
   }
   $iban = str_replace(' ', '', $str);
   $iban = substr($iban, 4) . substr($iban, 0, 4);
-  echo $iban, "\n";
-  $iban = strtr($iban, $charmap);
-  echo $iban, "\n";
-  return $iban % 97 == 1;
+  $digits = '';
+  foreach (str_split($iban) as $c) {
+    $digits .= ctype_alpha($c) ? (string) (ord($c) - 55) : $c; // A=10 ... Z=35
+  }
+  $rem = 0;
+  foreach (str_split($digits, 7) as $chunk) {
+    $rem = (int) ($rem . $chunk) % 97;
+  }
+  return $rem === 1;
 }
 
 function is_valid_esr($str)

@@ -7,6 +7,38 @@ uses date‑based versions (`YYYY.M`).
 
 ## [Unreleased]
 
+## [2026.12.1] – 2026-12-18
+
+Dolibarr 24 review. The integration tests pass on Dolibarr 15.0.3 and 24.0.2 (PHP 8.5);
+the fixes below came out of the PHP log of those runs and affect every supported version.
+
+### Fixed
+- **Wrong multicurrency amount on payments of 1000 or more.** The amount field on the
+  "to pay" list is pre-filled with the localised amount (e.g. `1,234.50`), and
+  `dtapayments.php` passed the posted text on unparsed. The payment amount and the bank
+  file were right, but `multicurrency_amount` of the supplier payment was stored as
+  `1.00`. The input is now normalised with `price2num()`.
+- **Duplicate check for the proposed bill number ran against entity 0.** The closure that
+  renders the invoice fields in `createinvoice.php` did not import `$conf`, so the
+  suggested `yyyymmdd` bill number could collide with an existing one (the check on
+  save still caught real duplicates) and PHP logged warnings.
+- **IBAN check printed debug output and gave wrong results.** `is_valid_iban()` echoed
+  the rearranged IBAN into the page and ran `% 97` on a 20+ digit number (beyond
+  `PHP_INT_MAX`), so valid IBANs such as `CH9300762011623852957` were rejected. The
+  remainder is now computed piecewise; the debug output is gone.
+- **Undefined variable warning** on the third-party *Swisspayments* tab, and a wrong
+  variable in its delete error path.
+
+### Removed
+- `admin/about.php`, a never-adapted modulebuilder template that was not linked anywhere
+  and failed with HTTP 500 (missing `php-markdown` library), plus its unused helper
+  `swisspaymentsAdminPrepareHead()`.
+
+### Tests
+- `tests/multicompany/`: an invoice over 1000 checks that payment amount, multicurrency
+  amount and the pain.001 amount are complete; the third-party tab is opened; `run.sh`
+  fails when the module's pages cause PHP warnings or errors.
+
 ## [2026.11.3] – 2026-11-20
 
 Multi-company (multicompany module) follow-ups. Tested on Dolibarr 15.0.3 and 24.0.2 with

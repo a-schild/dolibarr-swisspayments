@@ -39,13 +39,14 @@ $form = new Form($db);
  */
 // if ($action == 'confirm_delete' && $confirm != 'yes') { $action=''; }
 // Delete is a POST action with a CSRF token (checked by main.inc.php).
+$msg = '';
 if (GETPOST('action', 'aZ09') == 'delete') {
 	$deleteid= GETPOST('deleteid', 'int');
         $swp= new Swisspaymentssoc($db);
         if ($swp->fetch($deleteid))
         {
             $result= $swp->delete($user);
-            if ($result < 0) {$error++; dol_print_error($db,$camm->error);}
+            if ($result < 0) {$error++; dol_print_error($db,$swp->error);}
             else {$msg = $langs->trans("MAJOk");}
         }
 }
@@ -60,7 +61,7 @@ llxHeader('',"Swisspayments",$help_url);
 $head = societe_prepare_head($soc);
 dol_fiche_head($head, 'Swisspayments', 'Swisspayments',0,'company');
 
-dol_htmloutput_mesg($msg, null, 'valid');
+if ($msg !== '') dol_htmloutput_mesg($msg, null, 'valid');
 	
     print '<table class="border" width="100%">';
     print '<tr><td width="20%">'.$langs->trans('ThirdPartyName').'</td>';
