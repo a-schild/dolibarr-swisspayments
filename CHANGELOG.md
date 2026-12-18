@@ -22,6 +22,10 @@ the fixes below came out of the PHP log of those runs and affect every supported
   renders the invoice fields in `createinvoice.php` did not import `$conf`, so the
   suggested `yyyymmdd` bill number could collide with an existing one (the check on
   save still caught real duplicates) and PHP logged warnings.
+- **IBAN check printed debug output and gave wrong results.** `is_valid_iban()` echoed
+  the rearranged IBAN into the page and ran `% 97` on a 20+ digit number (beyond
+  `PHP_INT_MAX`), so valid IBANs such as `CH9300762011623852957` were rejected. The
+  remainder is now computed piecewise; the debug output is gone.
 - **Undefined variable warning** on the third-party *Swisspayments* tab, and a wrong
   variable in its delete error path.
 
