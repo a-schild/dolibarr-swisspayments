@@ -29,7 +29,10 @@ supplier's invoice to producing an ISO 20022 payment file you upload to your ban
 
 ## Requirements
 
-- A recent **Dolibarr** installation (CSRF handling assumes Dolibarr 15 or later).
+- **Dolibarr 15.x – 24.x**.
+- **MySQL 5.7+ / 8.x or MariaDB** (tested with MariaDB 10.6 and MySQL 8.4).
+  **PostgreSQL is not supported**: activating the module on a PostgreSQL install is
+  refused with an error message.
 - **PHP 8.0** or newer.
 - The module is deployed under Dolibarr's `htdocs/custom/` directory.
 

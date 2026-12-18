@@ -80,3 +80,5 @@ SwpEsrData=ESR data
 SwpStartInvoiceNo=Start invoice no.
 SwpEndInvoiceNo=End invoice no.
 SwpAction=Action
+# module activation
+SwpErrorDatabaseNotSupported=The Swisspayments module supports MySQL/MariaDB only (current database: %s).

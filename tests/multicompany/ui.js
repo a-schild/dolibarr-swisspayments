@@ -5,7 +5,7 @@ const { execSync } = require('child_process');
 const v = process.argv[2]; const base = `http://localhost:80${v}`; const shots = process.env.SWP_SHOTS || (require('os').tmpdir() + '/swp-shots'); require('fs').mkdirSync(shots, { recursive: true });
 let fails = 0;
 const chk = (l, c, extra) => { console.log((c ? 'PASS' : 'FAIL') + '  ' + l + (c || !extra ? '' : '   -> ' + extra)); if (!c) fails++; };
-const sql = q => execSync(`docker exec swp-db${v} mariadb -N -udoli -pdoli dolibarr -e "${q}"`).toString().trim();
+const sql = q => execSync(`docker exec swp-db${v} ${process.env.SWP_DB_CLI || 'mariadb'} -N -udoli -pdoli dolibarr -e "${q}"`).toString().trim();
 const QR = ['SPC','0200','1','CH4431999123000889012','S','Robert Schneider AG','Rue du Lac','1268','2501','Biel','CH','','','','','','','','1949.75','CHF','S','Pia-Maria Rutschmann-Schnyder','Grosse Marktgasse','28','9400','Rorschach','CH','QRR','210000000003139471430009017','Order of 15 June 2020','EPD',''].join('\n');
 
 async function login(browser, entity) {
@@ -44,6 +44,8 @@ async function pay(page, accountid, num) {
   // > 1000 so the pre-filled amount carries a thousands separator ("1,234.50")
   const inv1 = execSync(`docker exec -u www-data swp-doli${v} php /var/www/html/custom/swisspayments/tests/multicompany/fx.php 1 invoice ${SOC} 1234.50`).toString().match(/INV (\d+)/)[1];
   const REF = sql(`select ref_supplier from llx_facture_fourn where rowid=${inv1}`);
+  // with VAT: the amount to pay must be the gross amount (100.00 + 8.1 % = 108.10), not the net one
+  const invVat = execSync(`docker exec -u www-data swp-doli${v} php /var/www/html/custom/swisspayments/tests/multicompany/fx.php 1 invoice ${SOC} 100 8.1`).toString().match(/INV (\d+)/)[1];
   let { ctx, page } = await login(browser, 1);
   await page.goto(base + '/custom/swisspayments/dtapayments.php');
   await page.screenshot({ path: `${shots}/v${v}-e1-topay.png`, fullPage: true });
@@ -52,6 +54,8 @@ async function pay(page, accountid, num) {
   chk('E1 selector offers own open + shared entity-2 open accounts', open1.length > 0 && open2.length > 0 && [...open1, ...open2].every(x => opts.includes(x)));
   chk('E1 selector hides closed and non-shared entity-3 accounts', ent3.length > 0 && ![...closed1, ...closed2, ...ent3].some(x => opts.includes(x)));
   chk('E1 open invoice is listed as payable', await page.$(`input[name=amount_${inv1}]`) !== null);
+  const vatVal = await page.inputValue(`input[name=amount_${invVat}]`).catch(() => null);
+  chk('E1 invoice with VAT: amount to pay is the gross amount 108.10', vatVal === '108.10', String(vatVal));
   const npay = () => sql('select count(*) from llx_paiementfourn') + '/' + sql('select count(*) from llx_swisspayments_payh');
   for (const [acc, why] of [[closed1[0], 'closed account of own entity'], [closed2[0], 'closed account of shared entity'], [ent3[0], 'open account of non-shared entity 3'], [9999, 'non-existent account'], [0, 'no account']]) {
     const before = npay(); const url = await pay(page, acc); const t = await msgs(page);
@@ -61,7 +65,7 @@ async function pay(page, accountid, num) {
   const NUM = 'BATCH-' + Date.now();
   let url = await pay(page, open2[0], NUM);
   chk(`E1 POST accountid=${open2[0]} (open account SHARED from entity 2) accepted -> dtafile.php`, /dtafile\.php\?payh=\d+/.test(url), url + ' :: ' + (await msgs(page)).slice(0, 300));
-  const amts = sql(`select concat(round(pf.amount,2),'/',round(pf.multicurrency_amount,2)) from llx_paiementfourn_facturefourn pf where pf.fk_facturefourn=${inv1}`);
+  const amts = sql(`select concat(cast(pf.amount as decimal(12,2)),'/',cast(pf.multicurrency_amount as decimal(12,2))) from llx_paiementfourn_facturefourn pf where pf.fk_facturefourn=${inv1}`);
   chk('E1 amount with thousands separator paid in full (amount and multicurrency_amount)', amts === '1234.50/1234.50', amts);
   let href = await page.getAttribute('a.butAction[href*="document.php"]', 'href').catch(() => null);
   chk('E1 download link present', !!href, (await msgs(page)).slice(0, 400));

@@ -16,6 +16,10 @@ SWP_KEEP=1 tests/multicompany/run.sh 24   # keep the containers (http://localhos
 ```
 
 ```bash
+SWP_DB=mysql8 tests/multicompany/run.sh   # MySQL 8.4 instead of MariaDB 10.6 (strict ONLY_FULL_GROUP_BY)
+```
+
+```bash
 tests/multicompany/run.sh down       # remove the test containers
 ```
 
@@ -40,7 +44,7 @@ data directories and `document.php` — not the real multicompany module's behav
 
 | File | Purpose |
 |---|---|
-| `run.sh` | Starts Dolibarr + MariaDB per version (this checkout mounted read-only as `custom/swisspayments`), prepares entity 2, runs the tests, removes the containers. |
+| `run.sh` | Starts Dolibarr + MariaDB (or MySQL 8.4 with `SWP_DB=mysql8`) per version (this checkout mounted read-only as `custom/swisspayments`), prepares entity 2, runs the tests, removes the containers. |
 | `fx.php` | CLI tests inside the container; the entity is forced with `DOLENTITY`. Activation, fixtures, payment file generation, isolation, upgrade from the pre-2026.11.3 schema. |
 | `ui.js` | Browser tests (Playwright): logs in to entity 1 and 2 and uses the real pages. |
 | `stub/` | The multicompany stand-in described above. |
@@ -61,5 +65,8 @@ data directories and `document.php` — not the real multicompany module's behav
   `(payident, entity)`, per-entity version constants collapsed, backfill runs only once.
 - Mobile scan pairing is bound to the entity it was started in.
 
-Not covered: PostgreSQL, the company logo on the public phone page, the real multicompany
+Also checked: no PHP warning or error from module pages in the web server log; amounts
+with a thousands separator and with VAT on the to-pay list.
+
+Not covered: PostgreSQL (not supported, activation is refused), the company logo on the public phone page, the real multicompany
 module.

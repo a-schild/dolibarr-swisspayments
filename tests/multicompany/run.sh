@@ -10,6 +10,13 @@
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
 declare -A IMAGE=([15]=dolibarr/dolibarr:15.0.3 [24]=dolibarr/dolibarr:24.0.2)
+# Database: MariaDB 10.6 by default; SWP_DB=mysql8 uses MySQL 8.4 (strict ONLY_FULL_GROUP_BY).
+if [ "${SWP_DB:-mariadb}" = mysql8 ]; then
+  DB_IMAGE=mysql:8.4; DB_ARGS="--mysql-native-password=ON --authentication-policy=mysql_native_password"; DB_CLI=mysql
+else
+  DB_IMAGE=mariadb:10.6; DB_ARGS=""; DB_CLI=mariadb
+fi
+export SWP_DB_CLI=$DB_CLI
 export NO_PROXY="localhost,127.0.0.1${NO_PROXY:+,$NO_PROXY}" no_proxy="localhost,127.0.0.1${no_proxy:+,$no_proxy}"
 FX=/var/www/html/custom/swisspayments/tests/multicompany/fx.php
 
@@ -19,10 +26,10 @@ if [ "${1:-}" = down ]; then down; exit 0; fi
 rc=0
 for v in "${@:-15 24}"; do for v in $v; do
   img="${SWP_IMAGE:-${IMAGE[$v]:-dolibarr/dolibarr:$v}}"
-  echo "################ Dolibarr $v ($img)"
+  echo "################ Dolibarr $v ($img, $DB_IMAGE)"
   docker rm -f swp-db$v swp-doli$v >/dev/null 2>&1; docker network create swp-test >/dev/null 2>&1
-  docker run -d --name swp-db$v --network swp-test -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=dolibarr \
-    -e MARIADB_USER=doli -e MARIADB_PASSWORD=doli mariadb:10.6 >/dev/null || { rc=1; continue; }
+  docker run -d --name swp-db$v --network swp-test -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=dolibarr \
+    -e MYSQL_USER=doli -e MYSQL_PASSWORD=doli $DB_IMAGE $DB_ARGS >/dev/null || { rc=1; continue; }
   docker run -d --name swp-doli$v --network swp-test -p 80$v:80 \
     -e DOLI_DB_HOST=swp-db$v -e DOLI_DB_USER=doli -e DOLI_DB_PASSWORD=doli -e DOLI_DB_NAME=dolibarr \
     -e DOLI_ADMIN_LOGIN=admin -e DOLI_ADMIN_PASSWORD=admin123 -e DOLI_URL_ROOT=http://localhost:80$v \
@@ -31,10 +38,10 @@ for v in "${@:-15 24}"; do for v in $v; do
   echo "waiting for the Dolibarr install ..."
   for i in $(seq 1 90); do
     [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:80$v/index.php)" = 200 ] && \
-      docker exec swp-db$v mariadb -N -udoli -pdoli dolibarr -e "select 1 from llx_const where name='MAIN_MODULE_BANQUE'" 2>/dev/null | grep -q 1 && break
+      docker exec swp-db$v $DB_CLI -N -udoli -pdoli dolibarr -e "select 1 from llx_const where name='MAIN_MODULE_BANQUE'" 2>/dev/null | grep -q 1 && break
     sleep 4
   done
-  db() { docker exec swp-db$v mariadb -udoli -pdoli dolibarr -e "$1"; }
+  db() { docker exec swp-db$v $DB_CLI -udoli -pdoli dolibarr -e "$1"; }
   fx() { docker exec -u www-data swp-doli$v php $FX "$@" 2>&1 | grep -v '^$'; return ${PIPESTATUS[0]}; }
 
   # --- simulate multicompany: stub with third parties + bank accounts shared between
