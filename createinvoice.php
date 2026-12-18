@@ -490,7 +490,7 @@ if ($error > 0 && !empty($mesg)) {
 }
 
 // Renders the shared invoice detail fields (QR ref, bill nr, dates, release) inside a table.
-$renderInvoiceFields = function () use ($form, $societe, $myobject, $db, $langs) {
+$renderInvoiceFields = function () use ($form, $societe, $myobject, $db, $langs, $conf) {
   if ($myobject->isQRCode) {
     // Editable QR reference (stored as esrline; the QRR sent to the bank). Pre-filled
     // from the scan so a bad scan can be corrected here. Validated live in JS below.

@@ -172,7 +172,9 @@ if (isset($_REQUEST["createDTAPay"]))
     {
         foreach ($factIDS as $factid )
         {
-            $amount= $_POST['amount_' . $factid];
+            // The input is pre-filled with price() (localised, e.g. "1'234.50" / "1,234.50"),
+            // so normalise it: core passes multicurrency amounts through unparsed.
+            $amount= price2num(GETPOST('amount_' . $factid, 'alpha'), 'MT');
             if ($amount > 0)
             {
                 // Creation de la ligne paiement

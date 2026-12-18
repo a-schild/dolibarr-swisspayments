@@ -54,6 +54,9 @@ for v in "${@:-15 24}"; do for v in $v; do
   echo "--- isolation seen from entity 1";    fx 1 isolation 2 || rc=1
   echo "--- upgrade from the pre-2026.11.3 state"; fx 1 legacy || rc=1; fx 1 migrate || rc=1
   echo "--- browser";                         (cd "$HERE" && node ui.js $v) || rc=1
+  echo "--- PHP log"
+  phplog="$(docker logs swp-doli$v 2>&1 | grep -E 'PHP (Fatal|Parse|Warning|Deprecated|Notice)' | grep 'custom/swisspayments/' | grep -v '/tests/' | sed -E 's/^\[[^]]*\] //; s/ \[(pid|client)[^]]*\]//g; s/, referer: .*//' | sort | uniq -c)"
+  if [ -n "$phplog" ]; then echo "FAIL  PHP warnings/errors from module code:"; echo "$phplog"; rc=1; else echo "PASS  no PHP warnings/errors from module code"; fi
 done; done
 [ $rc = 0 ] && echo "ALL PASSED" || echo "FAILURES - see above"
 [ -n "${SWP_KEEP:-}" ] || down

@@ -41,7 +41,8 @@ async function pay(page, accountid, num) {
   const ent3 = ids('select rowid from llx_bank_account where entity=3');
   console.log(`bank accounts: open E1 ${open1} | open E2 ${open2} | closed ${closed1},${closed2} | entity 3 ${ent3}`);
   // ---------- entity 1: bank account validation ----------
-  const inv1 = execSync(`docker exec -u www-data swp-doli${v} php /var/www/html/custom/swisspayments/tests/multicompany/fx.php 1 invoice ${SOC}`).toString().match(/INV (\d+)/)[1];
+  // > 1000 so the pre-filled amount carries a thousands separator ("1,234.50")
+  const inv1 = execSync(`docker exec -u www-data swp-doli${v} php /var/www/html/custom/swisspayments/tests/multicompany/fx.php 1 invoice ${SOC} 1234.50`).toString().match(/INV (\d+)/)[1];
   const REF = sql(`select ref_supplier from llx_facture_fourn where rowid=${inv1}`);
   let { ctx, page } = await login(browser, 1);
   await page.goto(base + '/custom/swisspayments/dtapayments.php');
@@ -60,10 +61,15 @@ async function pay(page, accountid, num) {
   const NUM = 'BATCH-' + Date.now();
   let url = await pay(page, open2[0], NUM);
   chk(`E1 POST accountid=${open2[0]} (open account SHARED from entity 2) accepted -> dtafile.php`, /dtafile\.php\?payh=\d+/.test(url), url + ' :: ' + (await msgs(page)).slice(0, 300));
+  const amts = sql(`select concat(round(pf.amount,2),'/',round(pf.multicurrency_amount,2)) from llx_paiementfourn_facturefourn pf where pf.fk_facturefourn=${inv1}`);
+  chk('E1 amount with thousands separator paid in full (amount and multicurrency_amount)', amts === '1234.50/1234.50', amts);
   let href = await page.getAttribute('a.butAction[href*="document.php"]', 'href').catch(() => null);
   chk('E1 download link present', !!href, (await msgs(page)).slice(0, 400));
   if (href) { const r = await ctx.request.get(href.startsWith('http') ? href : base + href); const b = await r.text();
-    chk('E1 payment file downloads via document.php (pain.001.001.09, contains QRR)', r.status() == 200 && b.includes('pain.001.001.09') && b.includes('210000000003139471430009017'), `status ${r.status()} ${b.slice(0, 200)}`); }
+    chk('E1 payment file downloads via document.php (pain.001.001.09, contains QRR)', r.status() == 200 && b.includes('pain.001.001.09') && b.includes('210000000003139471430009017'), `status ${r.status()} ${b.slice(0, 200)}`);
+    chk('E1 payment file carries the full amount 1234.50', b.includes('>1234.50<'), b.slice(0, 200)); }
+  const tab = await page.goto(base + '/custom/swisspayments/company_swisspayments.php?id=' + SOC);
+  chk('E1 third-party Swisspayments tab loads', tab.status() == 200 && /swisspayments/i.test(await page.title()), String(tab.status()));
   await ctx.close();
 
   // ---------- entity 2: QR wizard with a SHARED supplier, duplicate check, pay, download ----------
